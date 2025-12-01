@@ -108,12 +108,9 @@ LLM-Analysis-TDS-Project-2/
 - [uv](https://github.com/astral-sh/uv) package manager (recommended) or pip
 - Git
 
-### Step 1: Clone the Repository
+### Step 1: GIT REERENCE
 
-```bash
-git clone https://github.com/saivijayragav/LLM-Analysis-TDS-Project-2.git
-cd LLM-Analysis-TDS-Project-2
-```
+https://github.com/Gunavathy-23f3003584/project2.2-tds-t3-2025
 
 ### Step 2: Install Dependencies
 
@@ -384,8 +381,8 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ---
 
-**Author**: Sai Vijay Ragav 
+**Author**: R Gunavathy 
 **Course**: Tools in Data Science (TDS)
 **Institution**: IIT Madras
 
-For questions or issues, please open an issue on the [GitHub repository](https://github.com/saivijayragav/LLM-Analysis-TDS-Project-2).
+For questions or issues, please open an issue on the [GitHub repository](https://github.com/Gunavathy-23f3003584/project2.2-tds-t3-2025).
