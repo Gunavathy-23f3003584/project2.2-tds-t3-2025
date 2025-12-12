@@ -128,14 +128,17 @@ def agent_node(state: AgentState):
             return {"messages": [result]}
     # --- TIME HANDLING END ---
 
-    trimmed_messages = trim_messages(
-        messages=state["messages"],
-        max_tokens=MAX_TOKENS,
-        strategy="last",
-        include_system=True,
-        start_on="human",
-        token_counter=llm, 
-    )
+    MAX_MSGS = 30
+    trimmed_messages = state["messages"][-MAX_MSGS:]
+
+    # trimmed_messages = trim_messages(
+    #     messages=state["messages"],
+    #     max_tokens=MAX_TOKENS,
+    #     strategy="last",
+    #     include_system=True,
+    #     start_on="human",
+    #     token_counter=llm, 
+    # )
     
     # Better check: Does it have a HumanMessage?
     has_human = any(msg.type == "human" for msg in trimmed_messages)
