@@ -4,14 +4,8 @@ import time
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langgraph.prebuilt import ToolNode
 from tools import (
-    get_rendered_html,
-    download_file,
-    post_request,
-    run_code,
-    add_dependencies,
-    ocr_image_tool,
-    transcribe_audio,
-    encode_image_to_base64,
+    get_rendered_html, download_file, post_request,
+    run_code, add_dependencies, ocr_image_tool, transcribe_audio, encode_image_to_base64
 )
 from typing import TypedDict, Annotated, List
 from langchain_core.messages import trim_messages, HumanMessage
@@ -19,7 +13,6 @@ from langchain.chat_models import init_chat_model
 from langgraph.graph.message import add_messages
 import os
 from dotenv import load_dotenv
-
 load_dotenv()
 
 EMAIL = os.getenv("EMAIL")
@@ -37,14 +30,8 @@ class AgentState(TypedDict):
 
 
 TOOLS = [
-    run_code,
-    get_rendered_html,
-    download_file,
-    post_request,
-    add_dependencies,
-    ocr_image_tool,
-    transcribe_audio,
-    encode_image_to_base64,
+    run_code, get_rendered_html, download_file,
+    post_request, add_dependencies, ocr_image_tool, transcribe_audio, encode_image_to_base64
 ]
 
 
@@ -52,55 +39,16 @@ TOOLS = [
 # LLM INIT
 # -------------------------------------------------
 rate_limiter = InMemoryRateLimiter(
-    requests_per_second=4 / 60, check_every_n_seconds=1, max_bucket_size=4
+    requests_per_second=4 / 60,
+    check_every_n_seconds=1,
+    max_bucket_size=4
 )
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai")
-
-# Define OpenAI constants globally
-OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://aipipe.org/openrouter/v1")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-OPENAI_API_KEY_PRIMARY = os.getenv(
-    "AIPIPE_AKI_KEY",
-)
-OPENAI_API_KEY_FALLBACK = os.getenv("OPENAI_API_KEY_FALLBACK")
-
-USING_FALLBACK = False
-
-def get_openai_llm(api_key):
-    return init_chat_model(
-        model_provider="openai",
-        model=OPENAI_MODEL,
-        api_key=api_key,
-        base_url=OPENAI_BASE_URL,
-        rate_limiter=rate_limiter,
-    ).bind_tools(TOOLS)
-
-if LLM_PROVIDER == "openai":
-    llm = get_openai_llm(OPENAI_API_KEY_PRIMARY)
-else:
-    llm = init_chat_model(
-        model_provider="google_genai",
-        model="gemini-2.5-flash",
-        rate_limiter=rate_limiter,
-    ).bind_tools(TOOLS)
-
-
-def invoke_llm_with_fallback(messages):
-    global llm, USING_FALLBACK
-    try:
-        return llm.invoke(messages)
-    except Exception as e:
-        # Check if we should try fallback
-        if LLM_PROVIDER == "openai" and not USING_FALLBACK and OPENAI_API_KEY_FALLBACK:
-             err_msg = str(e).lower()
-             # Check for common rate limit / quota errors
-             if any(x in err_msg for x in ["429", "rate limit", "quota", "insufficient_quota"]):
-                 print(f"--- Token limit/Error detected: {e}. Switching to fallback key... ---")
-                 llm = get_openai_llm(OPENAI_API_KEY_FALLBACK)
-                 USING_FALLBACK = True
-                 return llm.invoke(messages)
-        raise e
+llm = init_chat_model(
+    model_provider="google_genai",
+    model="gemini-2.5-flash",
+    rate_limiter=rate_limiter
+).bind_tools(TOOLS)
 
 
 # -------------------------------------------------
@@ -141,8 +89,8 @@ def handle_malformed_node(state: AgentState):
     return {
         "messages": [
             {
-                "role": "user",
-                "content": "SYSTEM ERROR: Your last tool call was Malformed (Invalid JSON). Please rewrite the code and try again. Ensure you escape newlines and quotes correctly inside the JSON.",
+                "role": "user", 
+                "content": "SYSTEM ERROR: Your last tool call was Malformed (Invalid JSON). Please rewrite the code and try again. Ensure you escape newlines and quotes correctly inside the JSON."
             }
         ]
     }
@@ -155,9 +103,9 @@ def agent_node(state: AgentState):
     # --- TIME HANDLING START ---
     cur_time = time.time()
     cur_url = os.getenv("url")
-
+    
     # SAFE GET: Prevents crash if url is None or not in dict
-    prev_time = url_time.get(cur_url)
+    prev_time = url_time.get(cur_url) 
     offset = os.getenv("offset", "0")
 
     if prev_time is not None:
@@ -165,9 +113,7 @@ def agent_node(state: AgentState):
         diff = cur_time - prev_time
 
         if diff >= 180 or (offset != "0" and (cur_time - float(offset)) > 90):
-            print(
-                f"Timeout exceeded ({diff}s) — instructing LLM to purposely submit wrong answer."
-            )
+            print(f"Timeout exceeded ({diff}s) — instructing LLM to purposely submit wrong answer.")
 
             fail_instruction = """
             You have exceeded the time limit for this task (over 180 seconds).
@@ -178,7 +124,7 @@ def agent_node(state: AgentState):
             fail_msg = HumanMessage(content=fail_instruction)
 
             # We invoke the LLM immediately with this new instruction
-            result = invoke_llm_with_fallback(state["messages"] + [fail_msg])
+            result = llm.invoke(state["messages"] + [fail_msg])
             return {"messages": [result]}
     # --- TIME HANDLING END ---
 
@@ -191,28 +137,25 @@ def agent_node(state: AgentState):
         strategy="last",
         include_system=True,
         start_on="human",
-        token_counter=llm,
+        token_counter=llm, 
     )
-
+    
     # Better check: Does it have a HumanMessage?
     has_human = any(msg.type == "human" for msg in trimmed_messages)
-
+    
     if not has_human:
         print("WARNING: Context was trimmed too far. Injecting state reminder.")
         # We remind the agent of the current URL from the environment
         current_url = os.getenv("url", "Unknown URL")
-        reminder = HumanMessage(
-            content=f"Context cleared due to length. Continue processing URL: {current_url}"
-        )
-
+        reminder = HumanMessage(content=f"Context cleared due to length. Continue processing URL: {current_url}")
+        
         # We append this to the trimmed list (temporarily for this invoke)
         trimmed_messages.append(reminder)
     # ----------------------------------------
 
     print(f"--- INVOKING AGENT (Context: {len(trimmed_messages)} items) ---")
-
-    result = invoke_llm_with_fallback(trimmed_messages)
-    print(f"Agent Response: {result}")
+    
+    result = llm.invoke(trimmed_messages)
 
     return {"messages": [result]}
 
@@ -222,7 +165,7 @@ def agent_node(state: AgentState):
 # -------------------------------------------------
 def route(state):
     last = state["messages"][-1]
-
+    
     # 1. CHECK FOR MALFORMED FUNCTION CALLS
     if "finish_reason" in last.response_metadata:
         if last.response_metadata["finish_reason"] == "MALFORMED_FUNCTION_CALL":
@@ -255,23 +198,23 @@ graph = StateGraph(AgentState)
 # Add Nodes
 graph.add_node("agent", agent_node)
 graph.add_node("tools", ToolNode(TOOLS))
-graph.add_node("handle_malformed", handle_malformed_node)  # Add the repair node
+graph.add_node("handle_malformed", handle_malformed_node) # Add the repair node
 
 # Add Edges
 graph.add_edge(START, "agent")
 graph.add_edge("tools", "agent")
-graph.add_edge("handle_malformed", "agent")  # Retry loop
+graph.add_edge("handle_malformed", "agent") # Retry loop
 
 # Conditional Edges
 graph.add_conditional_edges(
-    "agent",
+    "agent", 
     route,
     {
         "tools": "tools",
         "agent": "agent",
-        "handle_malformed": "handle_malformed",  # Map the new route
-        END: END,
-    },
+        "handle_malformed": "handle_malformed", # Map the new route
+        END: END
+    }
 )
 
 app = graph.compile()
@@ -284,11 +227,12 @@ def run_agent(url: str):
     # system message is seeded ONCE here
     initial_messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": url},
+        {"role": "user", "content": url}
     ]
 
     app.invoke(
-        {"messages": initial_messages}, config={"recursion_limit": RECURSION_LIMIT}
+        {"messages": initial_messages},
+        config={"recursion_limit": RECURSION_LIMIT}
     )
 
     print("Tasks completed successfully!")
